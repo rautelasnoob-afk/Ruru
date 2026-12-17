@@ -21,7 +21,6 @@ class MainActivity : Activity() {
     private val executor = Executors.newSingleThreadExecutor()
     private lateinit var transcript: TextView
     private lateinit var keyInput: EditText
-    private lateinit var picovoiceInput: EditText
     private lateinit var promptInput: EditText
 
     override fun onCreate(savedInstanceState: Bundle?) {
@@ -31,19 +30,17 @@ class MainActivity : Activity() {
             setPadding(22, 24, 22, 16)
             setBackgroundColor(0xFFF5F6FA.toInt())
         }
-        val title = TextView(this).apply {
-            text = "RURU AI PRO"
+        root.addView(TextView(this).apply {
+            text = "RURU AI"
             textSize = 28f
             setTextColor(0xFF222B45.toInt())
             gravity = Gravity.CENTER
-        }
-        root.addView(title, LinearLayout.LayoutParams(-1, -2))
-        val subtitle = TextView(this).apply {
-            text = "Your personal voice assistant"
+        }, LinearLayout.LayoutParams(-1, -2))
+        root.addView(TextView(this).apply {
+            text = "Your personal voice assistant • Say Hey RURU"
             textSize = 14f
             gravity = Gravity.CENTER
-        }
-        root.addView(subtitle, LinearLayout.LayoutParams(-1, -2))
+        }, LinearLayout.LayoutParams(-1, -2))
 
         keyInput = EditText(this).apply {
             hint = "Gemini API key"
@@ -51,39 +48,27 @@ class MainActivity : Activity() {
             setSingleLine(true)
         }
         root.addView(keyInput, LinearLayout.LayoutParams(-1, -2))
-
-        picovoiceInput = EditText(this).apply {
-            hint = "Picovoice AccessKey (wake word)"
-            inputType = InputType.TYPE_CLASS_TEXT or InputType.TYPE_TEXT_VARIATION_PASSWORD
-            setSingleLine(true)
-        }
-        root.addView(picovoiceInput, LinearLayout.LayoutParams(-1, -2))
-
         root.addView(Button(this).apply {
-            text = "Save keys on this phone"
+            text = "Save Gemini API key"
             setOnClickListener {
                 getSharedPreferences("ruru", MODE_PRIVATE).edit()
-                    .putString("api_key", keyInput.text.toString().trim())
-                    .putString("picovoice_key", picovoiceInput.text.toString().trim())
-                    .apply()
-                Toast.makeText(this@MainActivity, "Keys saved on this phone", Toast.LENGTH_SHORT).show()
+                    .putString("api_key", keyInput.text.toString().trim()).apply()
+                Toast.makeText(this@MainActivity, "Gemini key saved", Toast.LENGTH_SHORT).show()
             }
         })
-
         root.addView(Button(this).apply {
-            text = "START ALWAYS LISTENING"
+            text = "START HEY RURU"
             setOnClickListener { startAlwaysListening() }
         })
         root.addView(Button(this).apply {
             text = "STOP LISTENING"
             setOnClickListener {
                 stopService(Intent(this@MainActivity, WakeWordService::class.java).setAction(WakeWordService.ACTION_STOP))
-                Toast.makeText(this@MainActivity, "RURU listening stopped", Toast.LENGTH_SHORT).show()
+                Toast.makeText(this@MainActivity, "RURU stopped", Toast.LENGTH_SHORT).show()
             }
         })
-
         transcript = TextView(this).apply {
-            text = "RURU is ready. Save both API keys to enable voice assistant.\n\nWake phrase in this first build: PORCUPINE. A custom Hey RURU model is not bundled yet."
+            text = "Ready. Save your Gemini API key, allow microphone permission, then tap START HEY RURU.\n\nSay: Hey RURU, then speak your question."
             textSize = 15f
             setTextColor(0xFF202124.toInt())
             setPadding(12, 14, 12, 14)
@@ -91,7 +76,6 @@ class MainActivity : Activity() {
         val scroll = ScrollView(this)
         scroll.addView(transcript)
         root.addView(scroll, LinearLayout.LayoutParams(-1, 0, 1f))
-
         promptInput = EditText(this).apply { hint = "Message RURU..." }
         root.addView(promptInput, LinearLayout.LayoutParams(-1, -2))
         val buttons = LinearLayout(this).apply { orientation = LinearLayout.HORIZONTAL }
@@ -105,21 +89,16 @@ class MainActivity : Activity() {
         }, LinearLayout.LayoutParams(0, -2, 1f))
         root.addView(buttons)
         setContentView(root)
-
-        val prefs = getSharedPreferences("ruru", MODE_PRIVATE)
-        keyInput.setText(prefs.getString("api_key", ""))
-        picovoiceInput.setText(prefs.getString("picovoice_key", ""))
+        keyInput.setText(getSharedPreferences("ruru", MODE_PRIVATE).getString("api_key", ""))
     }
 
     private fun startAlwaysListening() {
-        val prefs = getSharedPreferences("ruru", MODE_PRIVATE)
-        val gemini = keyInput.text.toString().trim()
-        val pv = picovoiceInput.text.toString().trim()
-        if (gemini.isBlank() || pv.isBlank()) {
-            Toast.makeText(this, "Save Gemini API key and Picovoice AccessKey first", Toast.LENGTH_LONG).show()
+        val key = keyInput.text.toString().trim()
+        if (key.isBlank()) {
+            Toast.makeText(this, "Pehle Gemini API key save karo", Toast.LENGTH_LONG).show()
             return
         }
-        prefs.edit().putString("api_key", gemini).putString("picovoice_key", pv).apply()
+        getSharedPreferences("ruru", MODE_PRIVATE).edit().putString("api_key", key).apply()
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
             requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 22)
             return
@@ -129,19 +108,17 @@ class MainActivity : Activity() {
         }
         val service = Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_START)
         if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
-        transcript.append("\n\nRURU background listening started. Say: PORCUPINE")
+        transcript.append("\n\nRURU listening for Hey RURU.")
     }
 
     override fun onRequestPermissionsResult(requestCode: Int, permissions: Array<out String>, grantResults: IntArray) {
         super.onRequestPermissionsResult(requestCode, permissions, grantResults)
-        if (requestCode == 22 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) {
-            startAlwaysListening()
-        }
+        if (requestCode == 22 && grantResults.isNotEmpty() && grantResults[0] == PackageManager.PERMISSION_GRANTED) startAlwaysListening()
     }
 
     private fun startVoiceInput() {
         if (!SpeechRecognizer.isRecognitionAvailable(this)) {
-            Toast.makeText(this, "Speech recognition is not available", Toast.LENGTH_LONG).show()
+            Toast.makeText(this, "Speech recognition is unavailable", Toast.LENGTH_LONG).show()
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
@@ -150,13 +127,10 @@ class MainActivity : Activity() {
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, Locale.getDefault())
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_PROMPT, "Speak to RURU")
         }
-        try {
-            @Suppress("DEPRECATION")
-            startActivityForResult(intent, 23)
-        } catch (_: Exception) {
+        try { startActivityForResult(intent, 23) } catch (_: Exception) {
             Toast.makeText(this, "Could not start voice input", Toast.LENGTH_SHORT).show()
         }
     }
@@ -178,16 +152,16 @@ class MainActivity : Activity() {
             Toast.makeText(this, "Please add your Gemini API key first", Toast.LENGTH_LONG).show()
             return
         }
-        transcript.append("\n\nYou: $message\n\nRURU: Thinking...")
+        transcript.append("\n\nYou: " + message + "\n\nRURU: Thinking...")
         promptInput.text.clear()
         executor.execute {
-            val answer = try { askGemini(key, message) } catch (e: Exception) { "Error: ${e.message ?: "Could not connect"}" }
-            runOnUiThread { transcript.append("\n$answer") }
+            val answer = try { askGemini(key, message) } catch (e: Exception) { "Error: " + (e.message ?: "Could not connect") }
+            runOnUiThread { transcript.append("\n" + answer) }
         }
     }
 
     private fun askGemini(apiKey: String, message: String): String {
-        val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=$apiKey")
+        val endpoint = URL("https://generativelanguage.googleapis.com/v1beta/models/gemini-3.5-flash-lite:generateContent?key=" + apiKey)
         val connection = (endpoint.openConnection() as HttpURLConnection).apply {
             requestMethod = "POST"
             connectTimeout = 20000
@@ -199,13 +173,12 @@ class MainActivity : Activity() {
             JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", message)))
         )).toString()
         connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        val responseCode = connection.responseCode
-        val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
+        val code = connection.responseCode
+        val stream = if (code in 200..299) connection.inputStream else connection.errorStream
         val response = stream.bufferedReader().use { it.readText() }
         connection.disconnect()
-        if (responseCode !in 200..299) throw Exception("Gemini API $responseCode: $response")
-        val json = JSONObject(response)
-        return json.getJSONArray("candidates").getJSONObject(0)
+        if (code !in 200..299) throw Exception("Gemini API " + code + ": " + response)
+        return JSONObject(response).getJSONArray("candidates").getJSONObject(0)
             .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
     }
 
