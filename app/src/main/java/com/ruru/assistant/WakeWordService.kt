@@ -100,7 +100,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         if (listeningForCommand) return
         listeningForCommand = true
         try { porcupine?.stop() } catch (_: Exception) {}
-        speak("Haan, bolo.")
+        tts?.speak("Haan, bolo.", TextToSpeech.QUEUE_FLUSH, null, "ruru_prompt")
         main.postDelayed({ listenForCommand() }, 900)
     }
 
@@ -197,6 +197,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
                 override fun onStart(utteranceId: String?) {}
                 override fun onError(utteranceId: String?) { main.post { listeningForCommand = false; restartWakeWord() } }
                 override fun onDone(utteranceId: String?) {
+                    if (utteranceId != "ruru_reply") return
                     main.post {
                         if (listeningForCommand) {
                             listeningForCommand = false
