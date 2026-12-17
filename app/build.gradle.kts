@@ -14,12 +14,12 @@ android {
         versionName = "1.0"
     }
 
-    dependencies {
-        implementation("ai.picovoice:porcupine-android:4.0.2")
-    }
-
     compileOptions {
         sourceCompatibility = JavaVersion.VERSION_17
         targetCompatibility = JavaVersion.VERSION_17
     }
+}
+
+dependencies {
+    implementation("ai.picovoice:porcupine-android:4.0.2")
 }
