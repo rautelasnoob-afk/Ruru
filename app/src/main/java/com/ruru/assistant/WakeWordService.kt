@@ -10,6 +10,7 @@ import android.os.Bundle
 import android.os.Handler
 import android.os.IBinder
 import android.os.Looper
+import android.os.PowerManager
 import android.speech.RecognitionListener
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
@@ -39,6 +40,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private var waitingForCommand = false
     private var recognitionRunning = false
     private var destroyed = false
+    private var wakeLock: PowerManager.WakeLock? = null
 
     override fun onCreate() {
         super.onCreate()
@@ -54,6 +56,11 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
             startForeground(NOTIFICATION_ID, notification, android.content.pm.ServiceInfo.FOREGROUND_SERVICE_TYPE_MICROPHONE)
         } else startForeground(NOTIFICATION_ID, notification)
         tts = TextToSpeech(this, this)
+        try {
+            val power = getSystemService(POWER_SERVICE) as PowerManager
+            wakeLock = power.newWakeLock(PowerManager.PARTIAL_WAKE_LOCK, "RURU::HeyRURU")
+            wakeLock?.acquire()
+        } catch (_: Exception) {}
     }
 
     override fun onStartCommand(intent: Intent?, flags: Int, startId: Int): Int {
@@ -95,8 +102,8 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         }
         val request = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
             putExtra(RecognizerIntent.EXTRA_LANGUAGE_MODEL, RecognizerIntent.LANGUAGE_MODEL_FREE_FORM)
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "en-IN")
-            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "en-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE, "hi-IN")
+            putExtra(RecognizerIntent.EXTRA_LANGUAGE_PREFERENCE, "hi-IN")
             putExtra(RecognizerIntent.EXTRA_PARTIAL_RESULTS, false)
             putExtra(RecognizerIntent.EXTRA_MAX_RESULTS, 3)
         }
@@ -112,7 +119,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     private fun handleRecognizedText(text: String) {
         val normalized = text.lowercase(Locale.ROOT).replace(Regex("[^a-z0-9 ]"), " ").replace(Regex("\\s+"), " ").trim()
         if (!waitingForCommand) {
-            if (normalized.contains("hey ruru") || normalized.contains("hey ru ru") || normalized.contains("hey ruru")) {
+            if (normalized.contains("hey ruru") || normalized.contains("hey ru ru") || text.lowercase(Locale.ROOT).contains("हे रुरु") || text.lowercase(Locale.ROOT).contains("हे रुरू")) {
                 waitingForCommand = true
                 speak("Haan bolo.", "prompt")
             } else scheduleRecognition(500)
@@ -176,7 +183,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
     override fun onInit(status: Int) {
         ttsReady = status == TextToSpeech.SUCCESS
         if (ttsReady) {
-            tts?.language = Locale("en", "IN")
+            tts?.language = Locale("hi", "IN")
             tts?.setOnUtteranceProgressListener(object : UtteranceProgressListener() {
                 override fun onStart(utteranceId: String?) {}
                 override fun onError(utteranceId: String?) { scheduleRecognition(500) }
@@ -199,6 +206,7 @@ class WakeWordService : Service(), TextToSpeech.OnInitListener {
         tts?.stop()
         tts?.shutdown()
         worker.shutdownNow()
+        try { if (wakeLock?.isHeld == true) wakeLock?.release() } catch (_: Exception) {}
         super.onDestroy()
     }
 
