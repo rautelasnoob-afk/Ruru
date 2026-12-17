@@ -8,10 +8,8 @@ import android.os.Bundle
 import android.speech.RecognizerIntent
 import android.speech.SpeechRecognizer
 import android.view.Gravity
-import android.view.ViewGroup
 import android.widget.*
 import android.text.InputType
-import androidx.core.app.ActivityCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -50,16 +48,15 @@ class MainActivity : Activity() {
             setSingleLine(true)
         }
         root.addView(keyInput, LinearLayout.LayoutParams(-1, -2))
-        val save = Button(this).apply {
+        root.addView(Button(this).apply {
             text = "Save API key on this phone"
             setOnClickListener {
                 getSharedPreferences("ruru", MODE_PRIVATE).edit().putString("api_key", keyInput.text.toString().trim()).apply()
                 Toast.makeText(this@MainActivity, "API key saved on this phone", Toast.LENGTH_SHORT).show()
             }
-        }
-        root.addView(save)
+        })
         transcript = TextView(this).apply {
-            text = "RURU is ready. Add your Gemini API key to start chatting.\n\nNote: Voice input starts when you tap the microphone."
+            text = "RURU is ready. Add your Gemini API key to start chatting.\n\nVoice input starts when you tap Speak."
             textSize = 16f
             setTextColor(0xFF202124.toInt())
             setPadding(12, 14, 12, 14)
@@ -89,7 +86,7 @@ class MainActivity : Activity() {
             return
         }
         if (checkSelfPermission(Manifest.permission.RECORD_AUDIO) != PackageManager.PERMISSION_GRANTED) {
-            ActivityCompat.requestPermissions(this, arrayOf(Manifest.permission.RECORD_AUDIO), 22)
+            requestPermissions(arrayOf(Manifest.permission.RECORD_AUDIO), 22)
             return
         }
         val intent = Intent(RecognizerIntent.ACTION_RECOGNIZE_SPEECH).apply {
@@ -143,9 +140,11 @@ class MainActivity : Activity() {
             JSONObject().put("parts", org.json.JSONArray().put(JSONObject().put("text", message)))
         )).toString()
         connection.outputStream.use { it.write(body.toByteArray(Charsets.UTF_8)) }
-        val stream = if (connection.responseCode in 200..299) connection.inputStream else connection.errorStream
+        val responseCode = connection.responseCode
+        val stream = if (responseCode in 200..299) connection.inputStream else connection.errorStream
         val response = stream.bufferedReader().use { it.readText() }
-        if (connection.responseCode !in 200..299) throw Exception("Gemini API ${connection.responseCode}: $response")
+        connection.disconnect()
+        if (responseCode !in 200..299) throw Exception("Gemini API $responseCode: $response")
         val json = JSONObject(response)
         return json.getJSONArray("candidates").getJSONObject(0)
             .getJSONObject("content").getJSONArray("parts").getJSONObject(0).getString("text")
