@@ -11,7 +11,6 @@ import android.speech.SpeechRecognizer
 import android.view.Gravity
 import android.widget.*
 import android.text.InputType
-import androidx.core.content.ContextCompat
 import org.json.JSONObject
 import java.net.HttpURLConnection
 import java.net.URL
@@ -129,7 +128,7 @@ class MainActivity : Activity() {
             requestPermissions(arrayOf(Manifest.permission.POST_NOTIFICATIONS), 24)
         }
         val service = Intent(this, WakeWordService::class.java).setAction(WakeWordService.ACTION_START)
-        ContextCompat.startForegroundService(this, service)
+        if (Build.VERSION.SDK_INT >= 26) startForegroundService(service) else startService(service)
         transcript.append("\n\nRURU background listening started. Say: PORCUPINE")
     }
 
